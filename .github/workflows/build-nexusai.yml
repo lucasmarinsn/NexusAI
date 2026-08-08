@@ -1,0 +1,56 @@
+name: build-nexusai
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feat/rebrand-nexusai
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows-baseline:
+    name: Build NexusAI (Windows x64 baseline)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set OPENCODE_CHANNEL env
+        run: echo "OPENCODE_CHANNEL=latest" >> $GITHUB_ENV
+
+      - name: Setup Bun (baseline)
+        uses: ./.github/actions/setup-bun
+        with:
+          install-flags: --linker hoisted
+
+      - name: Install cross-platform native deps
+        run: |
+          cd packages/opencode
+          bun install --os="*" --cpu="*" @opentui/core @parcel/watcher @ff-labs/fff-bun @opentui/solid
+        shell: bash
+
+      - name: Build CLI (Windows x64, baseline, no AVX)
+        working-directory: packages/opencode
+        run: |
+          bun run script/build.ts --baseline
+        env:
+          OPENCODE_CHANNEL: latest
+
+      - name: List build output
+        working-directory: packages/opencode
+        run: |
+          ls -la dist/
+          find dist -maxdepth 3 -type f
+
+      - name: Upload NexusAI Windows binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexusai-windows-x64-baseline
+          path: packages/opencode/dist/opencode-windows-x64-baseline/bin/opencode.exe
+          if-no-files-found: error
+          retention-days: 30
